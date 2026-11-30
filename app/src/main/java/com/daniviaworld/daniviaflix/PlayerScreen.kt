@@ -107,7 +107,9 @@ fun PlayerScreen(client: EmbyClient, item: Item, startMs: Long, onExit: () -> Un
         plan = null
         error = null
         try {
-            plan = client.planPlayback(item, resumeAt, forceTranscode, maxMbps)
+            val direct = item.streamUrl
+            plan = if (direct != null) PlayPlan(direct, "DirectPlay", "", "", resumeAt, emptyList())
+            else client.planPlayback(item, resumeAt, forceTranscode, maxMbps)
         } catch (e: Exception) {
             error = friendlyError(e)
         }
@@ -146,7 +148,9 @@ fun PlayerScreen(client: EmbyClient, item: Item, startMs: Long, onExit: () -> Un
                     }
                 },
                 onError = { pos ->
-                    if (p.method != "Transcode") {
+                    if (item.streamUrl != null) {
+                        error = "No se pudo reproducir este vídeo."
+                    } else if (p.method != "Transcode") {
                         resumeAt = pos
                         notice = "Adaptando la calidad a tu dispositivo…"
                         forceTranscode = true
@@ -211,6 +215,7 @@ private fun VideoSurface(
 ) {
     val ctx = LocalContext.current
     // En transcodificación el servidor ya arranca en el punto pedido, y la línea de tiempo empieza en 0.
+    val direct = item.streamUrl != null
     val offset = if (plan.method == "Transcode") plan.startMs else 0L
     val subLang = remember { Prefs.subLang(ctx) }
     val audioLang = remember { Prefs.audioLang(ctx) }
@@ -218,7 +223,7 @@ private fun VideoSurface(
     val exo = remember(plan) {
         val http = DefaultHttpDataSource.Factory()
             .setAllowCrossProtocolRedirects(true)
-            .setDefaultRequestProperties(mapOf("X-Emby-Token" to (client.session?.token ?: "")))
+            .setDefaultRequestProperties(if (direct) emptyMap() else mapOf("X-Emby-Token" to (client.session?.token ?: "")))
         val renderers = DefaultRenderersFactory(ctx).setEnableDecoderFallback(true)
         val subs = plan.subs.map { s ->
             MediaItem.SubtitleConfiguration.Builder(Uri.parse(s.url))
@@ -264,11 +269,12 @@ private fun VideoSurface(
             val pos = exo.currentPosition + offset
             exo.removeListener(listener)
             exo.release()
-            CoroutineScope(Dispatchers.IO).launch { client.report("stop", plan, item.id, pos, false) }
+            if (!direct) CoroutineScope(Dispatchers.IO).launch { client.report("stop", plan, item.id, pos, false) }
         }
     }
 
     LaunchedEffect(exo) {
+        if (direct) return@LaunchedEffect
         client.report("start", plan, item.id, plan.startMs, false)
         while (true) {
             delay(10_000)

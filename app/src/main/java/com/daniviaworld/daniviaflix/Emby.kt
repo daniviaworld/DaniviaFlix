@@ -41,6 +41,7 @@ data class Item(
     val played: Boolean,
     val seriesPrimaryTag: String? = null,
     val favorite: Boolean = false,
+    val streamUrl: String? = null,
 )
 
 data class Program(val name: String, val startMs: Long, val endMs: Long, val overview: String)
@@ -49,6 +50,7 @@ data class Channel(
     val id: String, val name: String, val number: String, val logoTag: String?, val now: Program?,
     val url: String? = null, val logoUrl: String? = null, val alt: String? = null,
     val vod: Boolean = false, val group: String = "",
+    val kind: String = "live", val extra: String? = null, val srcId: String? = null,
 )
 
 /** Biblioteca de Emby que en realidad son tus canales (p. ej. "TV online"). */
@@ -72,9 +74,9 @@ internal fun parseIso(s: String?): Long {
 }
 
 internal fun Channel.asItem() = Item(
-    id = id, name = name, type = if (vod) "Movie" else "TvChannel", overview = "", year = null, rating = null, runtimeMin = null,
-    collectionType = null, seriesId = null, seriesName = null, seasonNo = null, episodeNo = null,
-    resumeMs = 0L, primaryTag = logoTag, backdropTag = null, played = false,
+    id = id, name = name, type = if (url != null) "Video" else if (vod) "Movie" else "TvChannel", overview = "", year = null, rating = null,
+    runtimeMin = null, collectionType = null, seriesId = null, seriesName = null, seasonNo = null, episodeNo = null,
+    resumeMs = 0L, primaryTag = logoTag, backdropTag = null, played = false, streamUrl = url,
 )
 
 data class SubInfo(val url: String, val mime: String, val lang: String?, val label: String)

@@ -150,7 +150,7 @@ fun App() {
                         account = accounts.getOrNull(activeIdx),
                         onMovies = { stack.add(Screen.Home("movies")) },
                         onSeries = { stack.add(Screen.Home("series")) },
-                        onTv = { stack.add(Screen.Tv) },
+                        onTv = { stack.add(Screen.TvHome) },
                         onAccounts = { stack.add(Screen.Accounts) },
                         onSettings = { stack.add(Screen.Settings) },
                         onAuthError = logout,
@@ -166,6 +166,15 @@ fun App() {
                         onAuthError = logout,
                     )
                     is Screen.Tv -> TvScreen(client, onExit = pop)
+                    is Screen.TvHome -> TvHomeScreen(
+                        client, onBack = pop,
+                        onLive = { stack.add(Screen.Tv) },
+                        onKind = { k -> stack.add(Screen.Vod(k)) },
+                    )
+                    is Screen.Vod -> VodScreen(
+                        client, current.kind, onBack = pop,
+                        onPlay = { i -> stack.add(Screen.Player(i, 0L)) },
+                    )
                     is Screen.Accounts -> AccountsScreen(
                         accounts, activeIdx, onBack = pop,
                         onPick = { i -> if (i == activeIdx) pop() else activate(i) },

@@ -91,6 +91,8 @@ sealed interface Screen {
     data class Home(val mode: String) : Screen
     data object Accounts : Screen
     data object Tv : Screen
+    data object TvHome : Screen
+    data class Vod(val kind: String) : Screen
     data class Library(val view: Item) : Screen
     data object Settings : Screen
     data object Search : Screen

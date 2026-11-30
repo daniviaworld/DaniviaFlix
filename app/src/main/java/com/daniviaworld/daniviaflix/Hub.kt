@@ -290,7 +290,7 @@ fun HubScreen(
         if (ready && hasTv) {
             add(
                 HubItem(
-                    "TV", if (tvCount > 0) "$tvCount canales en directo" else if (iptvCount > 0) "Tus listas de canales" else "Añade tus canales", IconTv,
+                    "TV", "Directo · Películas · Series", IconTv,
                     Color(0xFF0F766E), Color(0xFF22D3EE), (tv?.second.orEmpty() + tvLib?.second.orEmpty()).mapNotNull { client.logo(it, 120) }, true, onTv,
                 )
             )

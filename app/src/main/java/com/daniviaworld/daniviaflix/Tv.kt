@@ -295,7 +295,7 @@ fun TvScreen(client: EmbyClient, onExit: () -> Unit) {
         } catch (e: Exception) {
             emptyList()
         }
-        val extra = Iptv.loadAll(ctx)
+        val extra = Iptv.cached(ctx).filter { it.kind == "live" }
         channels = (emby + lib + extra).mapIndexed { i, c ->
             c.copy(number = c.number.ifBlank { (i + 1).toString() }, group = c.group.ifBlank { "Otros" })
         }
@@ -547,7 +547,7 @@ private val groupColors = listOf(
 )
 
 @Composable
-private fun GroupCard(name: String, count: Int, colors: Pair<Color, Color>, modifier: Modifier, onClick: () -> Unit) {
+private fun GroupCard(name: String, count: Int, unit: String, colors: Pair<Color, Color>, modifier: Modifier, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(18.dp)
     Box(
@@ -564,14 +564,17 @@ private fun GroupCard(name: String, count: Int, colors: Pair<Color, Color>, modi
     ) {
         Column {
             Text(name, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text("$count canales", fontSize = 12.sp, color = Color(0xE6FFFFFF))
+            Text("$count $unit", fontSize = 12.sp, color = Color(0xE6FFFFFF))
         }
     }
 }
 
 /** Primera pantalla de TV: los grupos de canales (carpetas de Emby, categorías Xtream, group-title de M3U). */
 @Composable
-private fun GroupsScreen(groups: List<Pair<String, Int>>, total: Int, onAdd: () -> Unit, onPick: (String) -> Unit) {
+internal fun GroupsScreen(
+    groups: List<Pair<String, Int>>, total: Int, onAdd: () -> Unit,
+    title: String = "TV", subtitle: String = "Elige un grupo de canales", unit: String = "canales", onPick: (String) -> Unit,
+) {
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) {
         delay(120)
@@ -585,8 +588,8 @@ private fun GroupsScreen(groups: List<Pair<String, Int>>, total: Int, onAdd: () 
     Column(Modifier.fillMaxSize().background(Bg).padding(horizontal = 48.dp, vertical = 28.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("TV", fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
-                Text("Elige un grupo de canales", color = TextMuted, fontSize = 15.sp)
+                Text(title, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                Text(subtitle, color = TextMuted, fontSize = 15.sp)
             }
             androidx.compose.material3.OutlinedButton(onClick = onAdd) { Text("Añadir o quitar listas") }
         }
@@ -600,7 +603,7 @@ private fun GroupsScreen(groups: List<Pair<String, Int>>, total: Int, onAdd: () 
             items(all.size) { i ->
                 val (g, n) = all[i]
                 GroupCard(
-                    if (g.isEmpty()) "Todos los canales" else g, n, groupColors[i % groupColors.size],
+                    if (g.isEmpty()) "Todos" else g, n, unit, groupColors[i % groupColors.size],
                     if (i == 0) Modifier.focusRequester(first) else Modifier,
                 ) { onPick(g) }
             }
