@@ -26,6 +26,10 @@ object Prefs {
     fun audioLang(c: Context) = sp(c).getString("audioLang", "auto") ?: "auto"
     fun setAudioLang(c: Context, v: String) = sp(c).edit().putString("audioLang", v).apply()
 
+    /** Cómo se ven las listas: "poster", "thumb" (miniatura) o "list". */
+    fun viewMode(c: Context) = sp(c).getString("viewMode", "poster") ?: "poster"
+    fun setViewMode(c: Context, v: String) = sp(c).edit().putString("viewMode", v).apply()
+
     fun lastChannel(c: Context) = sp(c).getString("lastChannel", null)
     fun setLastChannel(c: Context, id: String) = sp(c).edit().putString("lastChannel", id).apply()
 }

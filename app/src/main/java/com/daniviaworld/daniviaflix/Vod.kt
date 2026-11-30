@@ -94,11 +94,11 @@ private fun KindCard(title: String, sub: String, c1: Color, c2: Color, modifier:
             .clickable(onClick = onClick)
             .clip(shape)
             .focusRing(focused, shape)
-            .background(Brush.linearGradient(listOf(c1, c2)))
-            .padding(18.dp),
+            .background(Brush.linearGradient(listOf(c1, c2))),
         contentAlignment = Alignment.BottomStart,
     ) {
-        Column {
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0x99000000)))))
+        Column(Modifier.padding(18.dp)) {
             Text(title, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
             Text(sub, fontSize = 13.sp, color = Color(0xE6FFFFFF))
         }
@@ -145,7 +145,7 @@ fun TvHomeScreen(client: EmbyClient, onBack: () -> Unit, onLive: () -> Unit, onK
     }
 
     Column(Modifier.fillMaxSize().background(Bg)) {
-        TopBar("TV, películas y series", onBack)
+        TopBar("Danivia TV", onBack)
         if (l == null) {
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Amber) }
         } else {
@@ -160,9 +160,9 @@ fun TvHomeScreen(client: EmbyClient, onBack: () -> Unit, onLive: () -> Unit, onK
                     if (shows > 0) add(Triple("Series", "$shows series", 2))
                 }
                 val cols = listOf(
-                    Color(0xFF0F766E) to Color(0xFF22D3EE),
-                    Color(0xFFFFB547) to Color(0xFFFF4D6D),
-                    Color(0xFF7B2FF7) to Color(0xFF3B82F6),
+                    Color(0xFF0F766E) to Color(0xFF0E7490),
+                    Color(0xFFB45309) to Color(0xFFBE123C),
+                    Color(0xFF5B21B6) to Color(0xFF1D4ED8),
                 )
                 val act: (Int) -> Unit = { k ->
                     when (k) {
@@ -206,7 +206,7 @@ fun TvHomeScreen(client: EmbyClient, onBack: () -> Unit, onLive: () -> Unit, onK
 }
 
 @Composable
-private fun PosterTile(v: VodShow, onClick: () -> Unit) {
+private fun PosterTile(v: VodShow, compact: Boolean, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(12.dp)
     Column(
@@ -230,7 +230,32 @@ private fun PosterTile(v: VodShow, onClick: () -> Unit) {
             }
         }
         Spacer(Modifier.height(6.dp))
-        Text(v.name, fontSize = 12.sp, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(v.name, fontSize = if (compact) 10.sp else 12.sp, color = Color.White, maxLines = if (compact) 1 else 2, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun TitleRow(v: VodShow, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(12.dp)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .onFocusChanged { focused = it.isFocused }
+            .clickable(onClick = onClick)
+            .clip(shape)
+            .focusRing(focused, shape)
+            .background(if (focused) Color(0x33FFFFFF) else Color(0x14FFFFFF))
+            .padding(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.width(42.dp).height(60.dp).clip(RoundedCornerShape(6.dp)).background(Surface2), contentAlignment = Alignment.Center) {
+            if (v.cover != null) {
+                AsyncImage(model = v.cover, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            }
+        }
+        Spacer(Modifier.width(12.dp))
+        Text(v.name, fontSize = 15.sp, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -303,7 +328,7 @@ fun VodScreen(client: EmbyClient, kind: String, onBack: () -> Unit, onPlay: (Ite
         } else if (stage == 0) {
             GroupsScreen(
                 groups, entries.size, onAdd = { showIptv = true },
-                title = if (isMovies) "Películas" else "Series",
+                title = if (isMovies) "Danivia TV · Películas" else "Danivia TV · Series",
                 subtitle = "Elige una categoría",
                 unit = if (isMovies) "películas" else "series",
             ) { g ->
@@ -312,31 +337,42 @@ fun VodScreen(client: EmbyClient, kind: String, onBack: () -> Unit, onPlay: (Ite
             }
         } else if (stage == 1) {
             val visible = if (group.isEmpty()) entries else entries.filter { it.group == group }
+            val mode = rememberViewMode()
+            val pick: (VodShow) -> Unit = { v ->
+                val r = v.ref
+                if (r != null && r.kind == "movie") {
+                    onPlay(r.asItem())
+                } else {
+                    show = v
+                    eps = null
+                    stage = 2
+                }
+            }
             Column(Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 28.dp)) {
-                Text(
-                    group.ifEmpty { "Todas" }, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = Color.White,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis,
-                )
-                Text("${visible.size} títulos · Atrás para volver a las categorías", color = TextMuted, fontSize = 14.sp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            group.ifEmpty { "Todas" }, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = Color.White,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        )
+                        Text("${visible.size} títulos · Atrás para volver a las categorías", color = TextMuted, fontSize = 14.sp)
+                    }
+                    ModeChips(mode)
+                }
                 Spacer(Modifier.height(14.dp))
-                LazyVerticalGrid(
-                    columns = GridCells.Adaptive(if (isTv) 150.dp else 110.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    contentPadding = PaddingValues(bottom = 24.dp),
-                ) {
-                    items(visible.size) { i ->
-                        val v = visible[i]
-                        PosterTile(v) {
-                            val r = v.ref
-                            if (r != null && r.kind == "movie") {
-                                onPlay(r.asItem())
-                            } else {
-                                show = v
-                                eps = null
-                                stage = 2
-                            }
-                        }
+                if (mode.value == "list") {
+                    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
+                        items(visible.size) { i -> TitleRow(visible[i]) { pick(visible[i]) } }
+                    }
+                } else {
+                    val compact = mode.value == "thumb"
+                    LazyVerticalGrid(
+                        columns = GridCells.Adaptive(if (compact) (if (isTv) 105.dp else 84.dp) else (if (isTv) 150.dp else 110.dp)),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        contentPadding = PaddingValues(bottom = 24.dp),
+                    ) {
+                        items(visible.size) { i -> PosterTile(visible[i], compact) { pick(visible[i]) } }
                     }
                 }
             }

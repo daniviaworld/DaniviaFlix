@@ -541,31 +541,78 @@ fun TvScreen(client: EmbyClient, onExit: () -> Unit) {
 }
 
 private val groupColors = listOf(
-    Color(0xFF7B2FF7) to Color(0xFF3B82F6), Color(0xFFFFB547) to Color(0xFFFF4D6D),
-    Color(0xFF0F766E) to Color(0xFF22D3EE), Color(0xFFFF4D6D) to Color(0xFF7B2FF7),
-    Color(0xFF16A34A) to Color(0xFF22D3EE), Color(0xFFF97316) to Color(0xFFEAB308),
+    Color(0xFF5B21B6) to Color(0xFF1D4ED8), Color(0xFFB45309) to Color(0xFFBE123C),
+    Color(0xFF0F766E) to Color(0xFF0E7490), Color(0xFFBE123C) to Color(0xFF6D28D9),
+    Color(0xFF15803D) to Color(0xFF0E7490), Color(0xFFC2410C) to Color(0xFFA16207),
 )
 
 @Composable
-private fun GroupCard(name: String, count: Int, unit: String, colors: Pair<Color, Color>, modifier: Modifier, onClick: () -> Unit) {
+internal fun rememberViewMode(): androidx.compose.runtime.MutableState<String> {
+    val ctx = LocalContext.current
+    return remember { mutableStateOf(Prefs.viewMode(ctx)) }
+}
+
+/** Selector de cómo se ve la lista: póster, miniatura o lista. */
+@Composable
+internal fun ModeChips(mode: androidx.compose.runtime.MutableState<String>) {
+    val ctx = LocalContext.current
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        listOf("poster" to "Póster", "thumb" to "Miniatura", "list" to "Lista").forEach { (k, label) ->
+            androidx.compose.material3.FilterChip(
+                selected = mode.value == k,
+                onClick = {
+                    mode.value = k
+                    Prefs.setViewMode(ctx, k)
+                },
+                label = { Text(label) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun GroupCard(
+    name: String, count: Int, unit: String, colors: Pair<Color, Color>, h: androidx.compose.ui.unit.Dp,
+    modifier: Modifier, onClick: () -> Unit,
+) {
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(18.dp)
     Box(
         modifier
             .fillMaxWidth()
-            .height(110.dp)
+            .height(h)
             .onFocusChanged { focused = it.isFocused }
             .clickable(onClick = onClick)
             .clip(shape)
             .focusRing(focused, shape)
-            .background(Brush.linearGradient(listOf(colors.first, colors.second)))
-            .padding(16.dp),
+            .background(Brush.linearGradient(listOf(colors.first, colors.second))),
         contentAlignment = Alignment.BottomStart,
     ) {
-        Column {
-            Text(name, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0x99000000)))))
+        Column(Modifier.padding(14.dp)) {
+            Text(name, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text("$count $unit", fontSize = 12.sp, color = Color(0xE6FFFFFF))
         }
+    }
+}
+
+@Composable
+private fun GroupRow(name: String, count: Int, unit: String, modifier: Modifier, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(12.dp)
+    Row(
+        modifier
+            .fillMaxWidth()
+            .onFocusChanged { focused = it.isFocused }
+            .clickable(onClick = onClick)
+            .clip(shape)
+            .focusRing(focused, shape)
+            .background(if (focused) Color(0x33FFFFFF) else Color(0x14FFFFFF))
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(name, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Text("$count $unit", fontSize = 13.sp, color = TextMuted)
     }
 }
 
@@ -573,9 +620,11 @@ private fun GroupCard(name: String, count: Int, unit: String, colors: Pair<Color
 @Composable
 internal fun GroupsScreen(
     groups: List<Pair<String, Int>>, total: Int, onAdd: () -> Unit,
-    title: String = "TV", subtitle: String = "Elige un grupo de canales", unit: String = "canales", onPick: (String) -> Unit,
+    title: String = "Danivia TV", subtitle: String = "TV en directo · elige un grupo de canales", unit: String = "canales",
+    onPick: (String) -> Unit,
 ) {
     val first = remember { FocusRequester() }
+    val mode = rememberViewMode()
     LaunchedEffect(Unit) {
         delay(120)
         try {
@@ -591,28 +640,40 @@ internal fun GroupsScreen(
                 Text(title, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
                 Text(subtitle, color = TextMuted, fontSize = 15.sp)
             }
+            ModeChips(mode)
+            Spacer(Modifier.width(12.dp))
             androidx.compose.material3.OutlinedButton(onClick = onAdd) { Text("Añadir o quitar listas") }
         }
         Spacer(Modifier.height(18.dp))
-        LazyVerticalGrid(
-            columns = GridCells.Adaptive(210.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-            contentPadding = PaddingValues(bottom = 24.dp),
-        ) {
-            items(all.size) { i ->
-                val (g, n) = all[i]
-                GroupCard(
-                    if (g.isEmpty()) "Todos" else g, n, unit, groupColors[i % groupColors.size],
-                    if (i == 0) Modifier.focusRequester(first) else Modifier,
-                ) { onPick(g) }
+        if (mode.value == "list") {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
+                items(all.size) { i ->
+                    val (g, n) = all[i]
+                    GroupRow(if (g.isEmpty()) "Todos" else g, n, unit, if (i == 0) Modifier.focusRequester(first) else Modifier) { onPick(g) }
+                }
+            }
+        } else {
+            val thumb = mode.value == "thumb"
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(if (thumb) 150.dp else 230.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                contentPadding = PaddingValues(bottom = 24.dp),
+            ) {
+                items(all.size) { i ->
+                    val (g, n) = all[i]
+                    GroupCard(
+                        if (g.isEmpty()) "Todos" else g, n, unit, groupColors[i % groupColors.size], if (thumb) 78.dp else 124.dp,
+                        if (i == 0) Modifier.focusRequester(first) else Modifier,
+                    ) { onPick(g) }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun ChannelTile(client: EmbyClient, ch: Channel, now: Long, modifier: Modifier, onClick: () -> Unit) {
+private fun ChannelTile(client: EmbyClient, ch: Channel, now: Long, compact: Boolean, modifier: Modifier, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(14.dp)
     Column(
@@ -623,10 +684,10 @@ private fun ChannelTile(client: EmbyClient, ch: Channel, now: Long, modifier: Mo
             .clip(shape)
             .focusRing(focused, shape)
             .background(if (focused) Color(0x33FFFFFF) else Color(0x14FFFFFF))
-            .padding(10.dp),
+            .padding(if (compact) 6.dp else 10.dp),
     ) {
         Box(
-            Modifier.fillMaxWidth().height(70.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xF2FFFFFF)),
+            Modifier.fillMaxWidth().height(if (compact) 44.dp else 70.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xF2FFFFFF)),
             contentAlignment = Alignment.Center,
         ) {
             val logo = client.logo(ch, 200)
@@ -636,22 +697,25 @@ private fun ChannelTile(client: EmbyClient, ch: Channel, now: Long, modifier: Mo
                 Text(ch.name.take(2).uppercase(), color = Color(0xFF333344), fontWeight = FontWeight.Bold, fontSize = 22.sp)
             }
         }
-        Spacer(Modifier.height(8.dp))
-        Text(ch.name, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.height(if (compact) 4.dp else 8.dp))
+        Text(ch.name, fontSize = if (compact) 11.sp else 14.sp, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
         val np = ch.now
-        if (np != null && np.endMs > now) {
+        if (!compact && np != null && np.endMs > now) {
             Text(np.name, fontSize = 12.sp, color = TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
 
-/** Canales del grupo elegido: tú eliges cuál abrir. */
+/** Canales del grupo elegido: tú eliges cuál abrir y cómo verlos. */
 @Composable
 private fun ChannelsGrid(client: EmbyClient, title: String, list: List<Channel>, current: Int, now: Long, onPick: (Int) -> Unit) {
-    val state = rememberLazyGridState()
+    val gstate = rememberLazyGridState()
+    val lstate = rememberLazyListState()
     val req = remember { FocusRequester() }
+    val mode = rememberViewMode()
     LaunchedEffect(Unit) {
-        state.scrollToItem(current.coerceIn(0, (list.size - 1).coerceAtLeast(0)))
+        val at = current.coerceIn(0, (list.size - 1).coerceAtLeast(0))
+        if (mode.value == "list") lstate.scrollToItem(at) else gstate.scrollToItem(at)
         delay(120)
         try {
             req.requestFocus()
@@ -660,18 +724,36 @@ private fun ChannelsGrid(client: EmbyClient, title: String, list: List<Channel>,
         }
     }
     Column(Modifier.fillMaxSize().background(Bg).padding(horizontal = 48.dp, vertical = 28.dp)) {
-        Text(title, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text("${list.size} canales · Atrás para volver a los grupos", color = TextMuted, fontSize = 14.sp)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(title, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("${list.size} canales · Atrás para volver a los grupos", color = TextMuted, fontSize = 14.sp)
+            }
+            ModeChips(mode)
+        }
         Spacer(Modifier.height(14.dp))
-        LazyVerticalGrid(
-            columns = GridCells.Adaptive(180.dp),
-            state = state,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            contentPadding = PaddingValues(bottom = 24.dp),
-        ) {
-            items(list.size, key = { list[it].id }) { i ->
-                ChannelTile(client, list[i], now, if (i == current) Modifier.focusRequester(req) else Modifier) { onPick(i) }
+        if (mode.value == "list") {
+            LazyColumn(state = lstate, verticalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
+                items(list.size, key = { list[it].id }) { i ->
+                    ChannelRow(
+                        client, list[i], i == current, now,
+                        if (i == current) Modifier.focusRequester(req) else Modifier,
+                        onFocus = {},
+                    ) { onPick(i) }
+                }
+            }
+        } else {
+            val compact = mode.value == "thumb"
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(if (compact) 120.dp else 180.dp),
+                state = gstate,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(bottom = 24.dp),
+            ) {
+                items(list.size, key = { list[it].id }) { i ->
+                    ChannelTile(client, list[i], now, compact, if (i == current) Modifier.focusRequester(req) else Modifier) { onPick(i) }
+                }
             }
         }
     }
