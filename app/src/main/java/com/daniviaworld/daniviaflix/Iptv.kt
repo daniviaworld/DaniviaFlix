@@ -26,6 +26,9 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -248,16 +251,17 @@ object Iptv {
     }
 
     /** Todos los elementos de todas las listas guardadas (una lista que falle se ignora). */
-    suspend fun loadAll(c: Context): List<Channel> = kotlinx.coroutines.coroutineScope {
-        list(c).map { s ->
-            kotlinx.coroutines.async {
+    suspend fun loadAll(c: Context): List<Channel> = coroutineScope {
+        val jobs = list(c).map { src ->
+            async {
                 try {
-                    load(s)
+                    load(src)
                 } catch (e: Exception) {
                     emptyList<Channel>()
                 }
             }
-        }.map { it.await() }.flatten()
+        }
+        jobs.awaitAll().flatten()
     }
 }
 
